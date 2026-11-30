@@ -96,7 +96,16 @@ class LoginController extends Controller
                 'username' => $credentials['username'],
                 'ip' => $request->ip(),
                 'class' => get_class($e),
+                'message' => $e->getMessage(),
             ]);
+
+            // Tabel admin `user` belum ada di DB → jangan tampil "gangguan" generik.
+            $msg = $e->getMessage();
+            if (str_contains($msg, "Table") && str_contains($msg, 'user') && str_contains($msg, "doesn't exist")) {
+                return back()
+                    ->withInput($request->only('username'))
+                    ->with('login_error', 'Akun admin belum tersedia di database ini. Hubungi teknis untuk restore tabel user.');
+            }
 
             return back()
                 ->withInput($request->only('username'))
