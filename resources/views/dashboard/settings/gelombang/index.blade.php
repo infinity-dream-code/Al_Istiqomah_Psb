@@ -20,7 +20,7 @@
                     <td class="px-4 py-3 text-sm text-gray-700">{{ $i+1 }}</td>
                     <td class="px-4 py-3 text-sm text-gray-700 font-medium">Gelombang {{ $g->gelombang }}</td>
                     <td class="px-4 py-3 text-sm text-gray-700">{{ $g->tahun }}</td>
-                    <td class="px-4 py-3 text-sm text-gray-700">{{ $g->pengumuman->format('d-m-Y') }}</td>
+                    <td class="px-4 py-3 text-sm text-gray-700">{{ optional($g->pengumuman)->format('d-m-Y') ?? '-' }}</td>
                     <td class="px-4 py-3 text-center">
                         <label class="inline-flex items-center cursor-pointer">
                             <input type="checkbox" class="sr-only peer" {{ $g->is_active ? 'checked' : '' }} onchange="toggleGelombang({{ $g->id }})">
