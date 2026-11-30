@@ -373,12 +373,20 @@ class RestoreAuthFromCookie
     private static function resolveAccount(int $id, string $role = ''): ?Authenticatable
     {
         if ($role === 'peserta') {
-            $peserta = DataPeserta::find($id);
-            if ($peserta) {
-                return $peserta;
+            try {
+                $peserta = DataPeserta::find($id);
+                if ($peserta) {
+                    return $peserta;
+                }
+            } catch (\Throwable $e) {
+                // ignore
             }
 
-            return ParentAccount::find($id);
+            try {
+                return ParentAccount::find($id);
+            } catch (\Throwable $e) {
+                return null;
+            }
         }
 
         if ($role !== '' && $role !== 'peserta') {
@@ -392,14 +400,22 @@ class RestoreAuthFromCookie
             }
         }
 
-        $peserta = DataPeserta::find($id);
-        if ($peserta) {
-            return $peserta;
+        try {
+            $peserta = DataPeserta::find($id);
+            if ($peserta) {
+                return $peserta;
+            }
+        } catch (\Throwable $e) {
+            // ignore
         }
 
-        $parent = ParentAccount::find($id);
-        if ($parent) {
-            return $parent;
+        try {
+            $parent = ParentAccount::find($id);
+            if ($parent) {
+                return $parent;
+            }
+        } catch (\Throwable $e) {
+            // ignore
         }
 
         try {

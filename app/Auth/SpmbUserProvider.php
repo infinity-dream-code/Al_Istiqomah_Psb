@@ -19,13 +19,20 @@ class SpmbUserProvider extends EloquentUserProvider
         $role = session('auth_backup_role');
 
         if ($role === 'peserta') {
-            $peserta = DataPeserta::find($identifier);
-            if ($peserta) {
-                return $peserta;
+            try {
+                $peserta = DataPeserta::find($identifier);
+                if ($peserta) {
+                    return $peserta;
+                }
+            } catch (\Throwable $e) {
+                // ignore
             }
 
-            // Kompat: session lama menyimpan parents.id
-            return ParentAccount::find($identifier);
+            try {
+                return ParentAccount::find($identifier);
+            } catch (\Throwable $e) {
+                return null;
+            }
         }
 
         if ($role && $role !== 'peserta') {
@@ -35,18 +42,26 @@ class SpmbUserProvider extends EloquentUserProvider
                     return $user;
                 }
             } catch (\Throwable $e) {
-                // tabel user belum ada di 56
+                // tabel user belum ada
             }
         }
 
-        $peserta = DataPeserta::find($identifier);
-        if ($peserta) {
-            return $peserta;
+        try {
+            $peserta = DataPeserta::find($identifier);
+            if ($peserta) {
+                return $peserta;
+            }
+        } catch (\Throwable $e) {
+            // ignore
         }
 
-        $parent = ParentAccount::find($identifier);
-        if ($parent) {
-            return $parent;
+        try {
+            $parent = ParentAccount::find($identifier);
+            if ($parent) {
+                return $parent;
+            }
+        } catch (\Throwable $e) {
+            // ignore
         }
 
         try {
@@ -64,17 +79,38 @@ class SpmbUserProvider extends EloquentUserProvider
         }
 
         $wa = preg_replace('/\D+/', '', (string) $username) ?: (string) $username;
+        $looksLikePhone = (bool) preg_match('/^\d{8,}$/', $wa);
 
-        $peserta = DataPeserta::where('no_hp', $wa)->orderByDesc('id')->first()
-            ?? DataPeserta::where('no_hp', $username)->orderByDesc('id')->first();
-        if ($peserta) {
-            return $peserta;
+        if (!$looksLikePhone) {
+            try {
+                $user = User::where('username', $username)->first()
+                    ?? ($wa !== (string) $username ? User::where('username', $wa)->first() : null);
+                if ($user) {
+                    return $user;
+                }
+            } catch (\Throwable $e) {
+                // ignore
+            }
         }
 
-        $parent = ParentAccount::where('no_wa', $wa)->where('status', 'active')->first()
-            ?? ParentAccount::where('no_wa', $username)->where('status', 'active')->first();
-        if ($parent) {
-            return $parent;
+        try {
+            $peserta = DataPeserta::where('no_hp', $wa)->orderByDesc('id')->first()
+                ?? DataPeserta::where('no_hp', $username)->orderByDesc('id')->first();
+            if ($peserta) {
+                return $peserta;
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
+        try {
+            $parent = ParentAccount::where('no_wa', $wa)->where('status', 'active')->first()
+                ?? ParentAccount::where('no_wa', $username)->where('status', 'active')->first();
+            if ($parent) {
+                return $parent;
+            }
+        } catch (\Throwable $e) {
+            // ignore
         }
 
         try {

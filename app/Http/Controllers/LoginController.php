@@ -264,43 +264,70 @@ class LoginController extends Controller
     private function resolveLoginAccount(string $username, string $password): ?Authenticatable
     {
         $wa = preg_replace('/\D+/', '', $username) ?: $username;
+        $looksLikePhone = (bool) preg_match('/^\d{8,}$/', $wa);
 
-        $peserta = DataPeserta::where('no_hp', $wa)->orderByDesc('id')->first()
-            ?? DataPeserta::where('no_hp', $username)->orderByDesc('id')->first();
-        if ($peserta) {
-            $plain = (string) ($peserta->getAttributes()['plain_password'] ?? '');
-            if ($plain !== '' && hash_equals($plain, $password)) {
-                return $peserta;
-            }
-            $hash = (string) ($peserta->getAttributes()['password'] ?? '');
-            if ($hash !== '' && Hash::check($password, $hash)) {
-                return $peserta;
-            }
-        }
-
-        // Kompat akun lama yang login via parents
-        $parent = ParentAccount::where('no_wa', $wa)->where('status', 'active')->first()
-            ?? ParentAccount::where('no_wa', $username)->where('status', 'active')->first();
-        if ($parent) {
-            $plain = (string) ($parent->getAttributes()['plain_password'] ?? '');
-            if ($plain !== '' && hash_equals($plain, $password)) {
-                return $parent;
-            }
-            if (Hash::check($password, (string) $parent->password)) {
-                return $parent;
+        // Admin/username teks: cek tabel user dulu supaya tidak gagal kalau parents belum ada.
+        if (!$looksLikePhone) {
+            $admin = $this->matchUserAccount($username, $wa, $password);
+            if ($admin) {
+                return $admin;
             }
         }
 
         try {
+            $peserta = DataPeserta::where('no_hp', $wa)->orderByDesc('id')->first()
+                ?? DataPeserta::where('no_hp', $username)->orderByDesc('id')->first();
+            if ($peserta) {
+                $plain = (string) ($peserta->getAttributes()['plain_password'] ?? '');
+                if ($plain !== '' && hash_equals($plain, $password)) {
+                    return $peserta;
+                }
+                $hash = (string) ($peserta->getAttributes()['password'] ?? '');
+                if ($hash !== '' && Hash::check($password, $hash)) {
+                    return $peserta;
+                }
+            }
+        } catch (\Throwable $e) {
+            // tabel/kolom data_peserta belum siap
+        }
+
+        try {
+            $parent = ParentAccount::where('no_wa', $wa)->where('status', 'active')->first()
+                ?? ParentAccount::where('no_wa', $username)->where('status', 'active')->first();
+            if ($parent) {
+                $plain = (string) ($parent->getAttributes()['plain_password'] ?? '');
+                if ($plain !== '' && hash_equals($plain, $password)) {
+                    return $parent;
+                }
+                if (Hash::check($password, (string) $parent->password)) {
+                    return $parent;
+                }
+            }
+        } catch (\Throwable $e) {
+            // tabel parents belum ada di DB ini
+        }
+
+        if ($looksLikePhone) {
+            return $this->matchUserAccount($username, $wa, $password);
+        }
+
+        return null;
+    }
+
+    private function matchUserAccount(string $username, string $wa, string $password): ?Authenticatable
+    {
+        try {
             $user = User::where('username', $username)->first()
                 ?? ($wa !== $username ? User::where('username', $wa)->first() : null);
-            if ($user) {
-                if (!empty($user->plain_password) && hash_equals((string) $user->plain_password, $password)) {
-                    return $user;
-                }
-                if (Hash::check($password, (string) $user->password)) {
-                    return $user;
-                }
+            if (!$user) {
+                return null;
+            }
+            $plain = (string) ($user->getAttributes()['plain_password'] ?? $user->plain_password ?? '');
+            if ($plain !== '' && hash_equals($plain, $password)) {
+                return $user;
+            }
+            if (Hash::check($password, (string) $user->password)) {
+                return $user;
             }
         } catch (\Throwable $e) {
             // tabel user belum ada
